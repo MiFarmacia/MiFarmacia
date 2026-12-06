@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /inventario/
+Disallow: /repartidor/
+Disallow: /pantalla-farmacia.html
+
+Sitemap: https://mifarmaciamx.com/sitemap.xml
