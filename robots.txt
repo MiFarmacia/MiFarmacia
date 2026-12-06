@@ -5,3 +5,4 @@ Disallow: /repartidor/
 Disallow: /pantalla-farmacia.html
 
 Sitemap: https://mifarmaciamx.com/sitemap.xml
+
