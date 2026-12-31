@@ -886,6 +886,13 @@ html,body{background:var(--marfil)}
 .mark .mark-icon{animation:none}
 .mark-sombra{position:absolute;left:50%;bottom:7%;width:52%;height:8%;transform:translateX(-50%);
   border-radius:50%;background:radial-gradient(ellipse,rgba(20,10,4,.6),transparent 70%);filter:blur(7px)}
+.circulo-landing .brands-eyebrow{display:flex;align-items:center;justify-content:center;gap:10px}
+.circulo-landing-logo{height:34px;width:auto}
+.circulo-landing .promo-landing-badge{background:#fff3dc;color:#8a4b12;border:1px solid #f0d29c;white-space:normal;line-height:1.3}
+.circulo-landing .promo-landing-media{background:#fff}
+.circulo-landing .promo-landing-media img{object-fit:contain;padding:10px}
+.circulo-landing-link{color:var(--verde,#2e7d52);font-weight:700;text-decoration:none;white-space:nowrap}
+.circulo-landing-link:hover{text-decoration:underline}
 </style>
 </head>
 <body>
@@ -1082,6 +1089,15 @@ html,body{background:var(--marfil)}
     <p class="promo-landing-note">Encuentra el precio con descuento y todos los detalles en nuestra tienda en línea.</p>
   </div>
 </section>
+<section class="promo-landing circulo-landing" id="circuloLanding" aria-label="Promociones del Círculo de la Salud" hidden>
+  <div class="section-wrap">
+    <p class="brands-eyebrow"><img class="circulo-landing-logo" src="/img/f2f4d1686891.webp" alt="Círculo de la Salud"> Con tu tarjeta Círculo de la Salud</p>
+    <h2 class="brands-title">Promociones del Círculo de la Salud</h2>
+    <div class="promo-landing-grid" id="circuloLandingGrid"></div>
+    <p class="promo-landing-note">Aplican presentando tu tarjeta Círculo de la Salud. ¿No la tienes? Pídela gratis en cualquier sucursal. <a class="circulo-landing-link" href="/tienda/">Ver todas en la tienda →</a></p>
+  </div>
+</section>
+
 <section class="feature" aria-label="Pedidos por WhatsApp">
   <div class="feature-inner">
     <div class="feature-grid">
@@ -1419,6 +1435,34 @@ var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYm
       list.forEach(function(o){ grid.appendChild(card(o,logo)); });
     }).catch(function(err){ console.error('[Ofertas] No se pudieron cargar:', err && err.message ? err.message : err); }).then(function(){ clearTimeout(timer); resolve(); });
   });
+})();
+(function(){
+  var sec=document.getElementById('circuloLanding');
+  var grid=document.getElementById('circuloLandingGrid');
+  if(!sec||!grid||!SUPABASE_URL||!SUPABASE_ANON_KEY||/TU-PROYECTO|TU_LLAVE/.test(SUPABASE_URL+SUPABASE_ANON_KEY)) return;
+  function esc(s){ var d=document.createElement('div'); d.textContent=s==null?'':String(s); return d.innerHTML; }
+  function money(n){ n=Number(n)||0; return '$'+n.toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+  var ICONO='<svg viewBox="0 0 24 24" fill="none"><rect x="7" y="4" width="10" height="4" rx="1.5" stroke="currentColor" stroke-width="1.6"/><path d="M6 8h12l-1 11a2 2 0 01-2 2H9a2 2 0 01-2-2L6 8z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.5 13.5h5M12 11v5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+  fetch(SUPABASE_URL.replace(/\/+$/,'')+'/rest/v1/rpc/circulo_promociones',{method:'POST',cache:'no-store',
+    headers:{apikey:SUPABASE_ANON_KEY,Authorization:'Bearer '+SUPABASE_ANON_KEY,Accept:'application/json','Content-Type':'application/json','Content-Profile':'tienda','Accept-Profile':'tienda'},
+    body:'{}'}).then(function(r){ if(!r.ok) throw new Error('Supabase respondió '+r.status); return r.json(); }).then(function(list){
+    list=(list||[]).filter(function(x){ return x && x.codigo && x.nombre && x.hay; }).slice(0,8);
+    if(!list.length) return;
+    grid.innerHTML='';
+    list.forEach(function(x){
+      var link='/tienda/?p='+encodeURIComponent(x.codigo);
+      var el=document.createElement('div');
+      el.className='promo-landing-card';
+      el.innerHTML='<span class="promo-landing-badge">🎁 '+esc(x.resumen||'Promoción Círculo de la Salud')+'</span>'+
+        '<a class="promo-landing-media" href="'+esc(link)+'" aria-label="'+esc(x.nombre)+'">'+
+          (x.imagen?'<img src="'+esc(x.imagen)+'" alt="'+esc(x.nombre)+'" loading="lazy" onerror="this.remove()">':ICONO)+'</a>'+
+        '<h3 class="promo-landing-name">'+esc(x.nombre)+'</h3>'+
+        '<p class="promo-landing-desc">'+(Number(x.precio)>0?'Precio en tienda: '+money(x.precio):'')+(x.vigencia?(Number(x.precio)>0?' · ':'')+'Válido hasta '+esc(x.vigencia):'')+'</p>'+
+        '<a class="promo-landing-cta" href="'+esc(link)+'">Ver en la tienda →</a>';
+      grid.appendChild(el);
+    });
+    sec.hidden=false;
+  }).catch(function(err){ console.warn('[Círculo] No se pudieron cargar las promociones:', err && err.message ? err.message : err); });
 })();
 (function(){
   var RESPALDO = { folleto_activo:true, folleto_titulo:'Mi Farmacia recomienda · octubre 2026',

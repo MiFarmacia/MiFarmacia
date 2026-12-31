@@ -1303,6 +1303,9 @@
         .aviso-invitacion a{ color:var(--primary); font-weight:700; }
         .badges-prod{ display:flex; flex-wrap:wrap; gap:4px; margin:2px 0 6px; }
         .badge-lunes{ background:#e8f6ee; color:#1a7f44; border:1px solid #b9e4ca; border-radius:8px; padding:2px 7px; font-size:10.5px; font-weight:800; }
+        .qv-circulo{ align-items:center; gap:10px; background:#fff7e6; color:#7a3f17; border:1px solid #f1d6a8; border-radius:12px; padding:10px 12px; margin:0 0 14px; font-size:13px; }
+        .qv-circulo img{ height:30px; width:auto; flex:none; }
+        .qv-circulo small{ display:block; font-size:11.5px; font-weight:500; margin-top:2px; color:#9a5229; }
         .badge-circulo{ background:#fff7e6; color:#9a5229; border:1px solid #f1d6a8; border-radius:8px; padding:2px 7px; font-size:10.5px; font-weight:800; }
         .edo-fondo{ position:fixed; inset:0; background:rgba(10,20,40,.55); z-index:9000; display:none; align-items:flex-start; justify-content:center; overflow:auto; padding:24px 12px; }
         .edo-fondo.activo{ display:flex; }
@@ -1811,6 +1814,7 @@
                 <span id="qvCategoria" style="font-size:11px; color:var(--text-muted); background:var(--bg-input); padding:4px 10px; border-radius:8px; font-weight:600;">Categoría</span>
             </div>
             <h3 id="qvNombre" style="font-size:16px; font-weight:800; color:var(--text-main); margin-bottom:8px; line-height:1.3;"></h3>
+            <div id="qvCirculo" class="qv-circulo" style="display:none;"></div>
             <p id="qvDescripcion" style="font-size:13px; color:var(--text-muted); margin-bottom:20px; line-height:1.5; max-height:90px; overflow-y:auto;"></p>
             <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid rgba(90, 60, 35, 0.06); padding-top:16px;">
                 <div>
@@ -1871,10 +1875,6 @@
                 <div id="filaDescuentoCupon" style="display:flex; justify-content:space-between; color: var(--success); display:none;">
                     <span id="lblNombreCuponAplicado">Descuento aplicado:</span>
                     <span id="lblMontoDescuento">-$0.00</span>
-                </div>
-                <div id="filaMonedero" style="justify-content:space-between; color:#9a5229; font-weight:700; display:none;">
-                    <span>💳 Pagado con monedero:</span>
-                    <span id="lblMontoMonedero">-$0.00</span>
                 </div>
                 <div style="display:flex; justify-content:space-between; font-weight:800; font-size:16px; margin-top: 6px;">
                     <span>Total Final:</span>
@@ -2334,6 +2334,7 @@
             setInterval(sincronizarConfiguracionHorario, 120000);
 
             await descargarCatalogo();
+            cargarPromosCirculo();
             await verificarCacheSesion();
             if (ES_FH) document.getElementById("barraPedidoRapido").style.display = "flex";
             revisarInvitacion();
@@ -2551,7 +2552,9 @@
                 return price >= precioMin && price <= precioMax;
             });
 
-            if(filtroCategoriaActual === "Favoritos") {
+            if(filtroCategoriaActual === "__circulo") {
+                resultado = resultado.filter(p => promosCirculo[p.codigo]);
+            } else if(filtroCategoriaActual === "Favoritos") {
                 const favoritos = obtenerListaFavoritos();
                 resultado = resultado.filter(p => favoritos.includes(p.codigo));
             } else if(filtroCategoriaActual !== "Todos") {
@@ -2644,9 +2647,10 @@
             const conteo = {};
             dbProductos.forEach(p => { const c = p.categoria || "General"; conteo[c] = (conteo[c] || 0) + 1; });
             const cats = Object.keys(conteo).sort((a, b) => conteo[b] - conteo[a]);
-            if (filtroCategoriaActual !== "Todos" && filtroCategoriaActual !== "Favoritos" && !conteo[filtroCategoriaActual]) filtroCategoriaActual = "Todos";
+            const nCirculo = MARCA === "MI_FARMACIA" ? dbProductos.filter(p => promosCirculo[p.codigo]).length : 0;
+            if (filtroCategoriaActual !== "Todos" && filtroCategoriaActual !== "Favoritos" && !(filtroCategoriaActual === "__circulo" && nCirculo > 0) && !conteo[filtroCategoriaActual]) filtroCategoriaActual = "Todos";
             const pill = (valor, texto) => `<button class="pill ${filtroCategoriaActual === valor ? 'active' : ''}" onclick="filtrarPorCategoria('${jsStr(valor)}', this)">${texto}</button>`;
-            cont.innerHTML = pill("Todos", "🌿 Todos") + pill("Favoritos", "❤️ Favoritos") +
+            cont.innerHTML = pill("Todos", "🌿 Todos") + (nCirculo > 0 ? pill("__circulo", `🎁 Promociones Círculo (${nCirculo})`) : "") + pill("Favoritos", "❤️ Favoritos") +
                 cats.map(c => pill(c, `${ICONOS_CATEGORIA[c] || "💊"} ${esc(c)}`)).join("");
         }
 
@@ -2790,7 +2794,19 @@
             document.getElementById("qvNombre").innerText = p.nombre || 'Sin nombre';
             document.getElementById("qvCodigo").innerText = `CÓDIGO: ${p.codigo || '-'}`;
             document.getElementById("qvCategoria").innerText = (p.categoria || 'General') + (p.requiere_receta ? ' · Requiere receta' : '')
-                + (p.lunes_generico ? ' · Lunes de genéricos −25%' : '') + (promosCirculo[p.codigo] ? ' · 🎁 Círculo: ' + promosCirculo[p.codigo] : '');
+                + (p.lunes_generico ? ' · Lunes de genéricos −25%' : '');
+            const qvCirculo = document.getElementById("qvCirculo");
+            if (qvCirculo) {
+                if (MARCA === "MI_FARMACIA" && promosCirculo[p.codigo]) {
+                    const logoC = (document.querySelector(".logo-circulo") || {}).src || "";
+                    qvCirculo.innerHTML = `${logoC ? `<img src="${logoC}" alt="Círculo de la Salud">` : ""}<div><b>🎁 ${esc(promosCirculo[p.codigo])}</b>`
+                        + `<small>Beneficio con tu tarjeta Círculo de la Salud. ${tarjetaAprobada() ? "Tu tarjeta está autorizada: se aplica al surtir tu pedido." : "Aplica presentando tu tarjeta; regístrala en tu perfil o pídela gratis en sucursal."}</small></div>`;
+                    qvCirculo.style.display = "flex";
+                } else {
+                    qvCirculo.innerHTML = "";
+                    qvCirculo.style.display = "none";
+                }
+            }
             document.getElementById("qvDescripcion").innerText = p.descripcion || 'Sin descripción detallada disponible.';
             document.getElementById("qvPrecio").innerHTML = `$${pPrecio.toFixed(2)}`;
 
@@ -3776,13 +3792,7 @@
             if(Number(res.descuento) > 0) {
                 html += `<div style="font-size:11px; color:#2e7d52;">Descuento (${esc(res.cupon || 'Cupón')}): -$${Number(res.descuento).toFixed(2)}</div>`;
             }
-            if(Number(res.monedero_usado) > 0) {
-                html += `<div style="font-size:11px; color:#9a5229;">Pagado con monedero: -$${Number(res.monedero_usado).toFixed(2)}</div>`;
-            }
             html += `<h3 style="text-align:right; margin-top:6px; color:#2e7d52; font-size:16px;">TOTAL: $${Number(res.total).toFixed(2)}</h3>`;
-            if(Number(res.monedero_ganado) > 0) {
-                html += `<div style="font-size:11px; text-align:right; color:#9a5229;">💳 Ganarás $${Number(res.monedero_ganado).toFixed(2)} en tu monedero al recibir tu pedido</div>`;
-            }
             ticket.innerHTML = html;
         }
 
@@ -3803,14 +3813,29 @@
         const dinero = n => "$" + Number(n || 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
         let promosCirculo = {};
+        let promosPublicas = {};
+        async function cargarPromosCirculo() {
+            if (!sb || MARCA !== "MI_FARMACIA") return;
+            try {
+                const { data, error } = await sb.rpc("circulo_promociones", {});
+                if (error) throw error;
+                const m = {};
+                (data || []).forEach(x => { if (x && x.codigo) m[x.codigo] = x.resumen || "Promoción Círculo de la Salud"; });
+                promosPublicas = m;
+            } catch (e) { console.warn("[Círculo promociones]", e); return; }
+            promosCirculo = Object.assign({}, promosPublicas, (monederoInfo && monederoInfo.promos) || {});
+            renderizarPillsCategorias();
+            actualizarGraficosCarrito();
+            if (dbProductos && dbProductos.length) filtrarCatalogoCompleto();
+        }
         async function cargarMonedero() {
-            if (!sesionUsuario || !sb || MARCA !== "MI_FARMACIA") { monederoInfo = null; promosCirculo = {}; renderMonedero(); return; }
+            if (!sesionUsuario || !sb || MARCA !== "MI_FARMACIA") { monederoInfo = null; promosCirculo = Object.assign({}, promosPublicas); renderMonedero(); return; }
             try {
                 const { data, error } = await sb.rpc("mi_circulo", {});
                 if (error) throw error;
                 monederoInfo = data || {};
             } catch (e) { console.warn("[Círculo]", e); monederoInfo = null; }
-            promosCirculo = (monederoInfo && monederoInfo.promos) || {};
+            promosCirculo = Object.assign({}, promosPublicas, (monederoInfo && monederoInfo.promos) || {});
             renderMonedero();
             actualizarGraficosCarrito();
             if (dbProductos && dbProductos.length) filtrarCatalogoCompleto();
@@ -3829,26 +3854,28 @@
 
         function aplicarMonederoCarrito(subtotal, totalFinal) {
             const bloque = document.getElementById("bloqueCartMonedero");
-            const fila = document.getElementById("filaMonedero");
             usarMonedero = false;
-            if (!bloque || !fila) return totalFinal;
-            fila.style.display = "none";
-            if (!sesionUsuario || MARCA !== "MI_FARMACIA" || subtotal <= 0) { bloque.style.display = "none"; return totalFinal; }
+            if (!bloque) return totalFinal;
+            if (MARCA !== "MI_FARMACIA" || subtotal <= 0) { bloque.style.display = "none"; return totalFinal; }
             const t = monederoInfo && monederoInfo.tarjeta;
-            bloque.className = "cart-mon promo";
-            if (tarjetaAprobada()) {
-                const conPromo = Object.values(carrito).filter(x => promosCirculo[x.code]).length;
-                bloque.innerHTML = conPromo > 0
-                    ? `🎁 Tienes beneficios del <b>Círculo de la Salud</b> en ${conPromo} producto${conPromo === 1 ? "" : "s"} de tu carrito. Se aplican al surtir tu pedido.`
-                    : "";
-                bloque.style.display = conPromo > 0 ? "block" : "none";
-            } else if (t && t.estado === "pendiente") {
-                bloque.innerHTML = `⏳ Tu tarjeta Círculo de la Salud está en revisión. Cuando la validemos verás tus beneficios en la tienda.`;
-                bloque.style.display = "block";
-            } else {
-                bloque.innerHTML = `💳 ¿Tienes tarjeta <b>Círculo de la Salud</b>? Regístrala para ver tus beneficios. <a onclick="irAMiTarjeta()">Registrar mi tarjeta</a>`;
-                bloque.style.display = "block";
+            const conPromo = Object.values(carrito).filter(x => promosCirculo[x.code]).length;
+            const prods = `${conPromo} producto${conPromo === 1 ? "" : "s"} de tu carrito`;
+            const tienen = conPromo === 1 ? "tiene" : "tienen";
+            let html = "";
+            if (conPromo > 0 && tarjetaAprobada()) {
+                html = `🎁 Tienes beneficio del <b>Círculo de la Salud</b> en ${prods}. Se aplica al surtir tu pedido.`;
+            } else if (conPromo > 0 && t && t.estado === "pendiente") {
+                html = `🎁 ${prods} ${tienen} beneficio del <b>Círculo de la Salud</b>. Tu tarjeta está en revisión; cuando la validemos, el beneficio se aplica al surtir tu pedido.`;
+            } else if (conPromo > 0 && sesionUsuario) {
+                html = `🎁 ${prods} ${tienen} beneficio del <b>Círculo de la Salud</b>. Registra tu tarjeta para obtenerlo. <a onclick="irAMiTarjeta()">Registrar mi tarjeta</a>`;
+            } else if (conPromo > 0) {
+                html = `🎁 ${prods} ${tienen} beneficio del <b>Círculo de la Salud</b>. Inicia sesión y registra tu tarjeta para obtenerlo, o pídela gratis en sucursal.`;
+            } else if (sesionUsuario && !(t && (t.estado === "aprobada" || t.estado === "pendiente"))) {
+                html = `💳 ¿Tienes tarjeta <b>Círculo de la Salud</b>? Regístrala para obtener sus beneficios. <a onclick="irAMiTarjeta()">Registrar mi tarjeta</a>`;
             }
+            bloque.className = "cart-mon promo";
+            bloque.innerHTML = html;
+            bloque.style.display = html ? "block" : "none";
             return totalFinal;
         }
 
