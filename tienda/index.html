@@ -154,6 +154,7 @@
             font-weight: 700;
         }
 
+        .sucursal-unica { font-weight: 800; font-size: 13px; white-space: nowrap; }
         .header-center select {
             background: transparent;
             border: none;
@@ -1563,6 +1564,7 @@
         
         <div class="header-center">
             <label>📍</label>
+            <span id="sucursalUnica" class="sucursal-unica" style="display:none"></span>
             <select id="globalSucursalSelector" onchange="cambiarSucursalGlobal()">
                 <option value="MF16">MF16</option>
                 <option value="MF253">MF253</option>
@@ -2303,7 +2305,18 @@
                 }).join("");
                 sel.value = data.some(s => s.id === actual) ? actual : data[0].id;
                 sucursalSeleccionada = sel.value;
-                document.getElementById("sucursalCarritoBadge").innerText = `Comprando en: Sucursal ${nombreSucursal(sucursalSeleccionada)}`;
+                const unica = data.length === 1;
+                const etiquetaUnica = document.getElementById("sucursalUnica");
+                const s0 = datosSucursales[sucursalSeleccionada] || {};
+                sel.style.display = unica ? "none" : "";
+                if (etiquetaUnica) {
+                    etiquetaUnica.style.display = unica ? "" : "none";
+                    etiquetaUnica.textContent = `Surtimos en ${nombreSucursal(sucursalSeleccionada)}`;
+                    etiquetaUnica.title = s0.direccion || "";
+                }
+                document.getElementById("sucursalCarritoBadge").innerText = unica
+                    ? `Surtimos en ${nombreSucursal(sucursalSeleccionada)}${s0.direccion ? " · " + s0.direccion : ""}`
+                    : `Comprando en: Sucursal ${nombreSucursal(sucursalSeleccionada)}`;
             } catch (e) { console.warn("No se pudieron cargar las sucursales:", e); }
         }
 
@@ -3214,7 +3227,7 @@
                     }
                     const km = distanciaM({ lat: Number(suc.lat), lng: Number(suc.lng) }, ubicacionPedido) / 1000;
                     if (km > radio) {
-                        showToast(`Tu domicilio está a ${km.toFixed(1)} km de la sucursal ${nombreSucursal(sucursalSeleccionada)}. Solo entregamos hasta ${radio} km: elige recoger en sucursal o cambia de sucursal.`, "danger", 8000);
+                        showToast(`Tu domicilio está a ${km.toFixed(1)} km de la sucursal ${nombreSucursal(sucursalSeleccionada)}. Solo entregamos hasta ${radio} km: elige recoger en sucursal${Object.keys(datosSucursales).length > 1 ? " o cambia de sucursal" : ""}.`, "danger", 8000);
                         return;
                     }
                 }

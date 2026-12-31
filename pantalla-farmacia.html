@@ -793,7 +793,7 @@ function revolver(lista) {
 
 function armarSecuencia() {
   const usarInventario = !config || config.mostrar_inventario !== false;
-  const arts = usarInventario ? revolver(articulos) : [];
+  const arts = usarInventario ? revolver(articulos.filter(a => Array.isArray(a) && a[3])) : [];
   const cada = Math.max(1, Number(config && config.cada_cuantos) || 3);
   if (arts.length === 0) {
     secuencia = anuncios.map(p => ({ promo: p }));
